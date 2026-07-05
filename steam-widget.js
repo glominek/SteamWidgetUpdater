@@ -94,10 +94,10 @@ async function uploadAsset(name, buffer) {
     const res = await fetch(`${DISCORD}/applications/${APPLICATION_ID}/assets`, {
         method: "POST",
         headers: { ...AUTH, "Content-Type": "application/json" },
-        body: JSON.stringify({ name, type: "1",
+        body: JSON.stringify({ name, type: 1,
             image: `data:image/png;base64,${buffer.toString("base64")}` }),
     });
-    if (!res.ok) { log(`uploadAsset ${name} failed (${res.status})`); return null; }
+    if (!res.ok) { log(`uploadAsset ${name} failed (${res.status}): ${await res.text()}`); return null; }
     return res.json();
 }
 
