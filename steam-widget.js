@@ -150,9 +150,8 @@ async function getProfileAge() {
         const created = new Date(match[1]);
         if (isNaN(created.getTime())) return { text: "Unknown", years: 0 };
         const now = new Date();
-        const totalMonths = (now.getFullYear() - created.getFullYear()) * 12
-                          + (now.getMonth() - created.getMonth());
-        const decimal = Math.max(totalMonths / 12, 0);
+        const msPerYear = 1000 * 60 * 60 * 24 * 365.25;
+const decimal   = Math.max((now.getTime() - created.getTime()) / msPerYear, 0);
         return { text: `${decimal.toFixed(1)}y`, years: Math.floor(decimal) };
     } catch {
         return { text: "Unknown", years: 0 };
