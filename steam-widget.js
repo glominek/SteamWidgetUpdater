@@ -43,10 +43,9 @@ function formatThousands(n) {
     return n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ");
 }
 
-// Formátuje minuty na hodiny s 1 desetinným místem (75762 min -> "1 262.7")
+// Formátuje minuty na zaokrouhlené celé hodiny s mezerou jako oddělovačem tisíců (75762 min -> "1 263")
 function formatHoursDecimal(totalMinutes) {
-    const [intPart, decPart] = (totalMinutes / 60).toFixed(1).split(".");
-    return `${formatThousands(intPart)}.${decPart}`;
+    return formatThousands(Math.round(totalMinutes / 60));
 }
 
 async function steamFetch(url, retries = 3) {
@@ -162,7 +161,7 @@ async function getProfileAge() {
         if (isNaN(created.getTime())) return { text: "Unknown", years: 0 };
         const now = new Date();
         const msPerYear = 1000 * 60 * 60 * 24 * 365.25;
-const decimal   = Math.max((now.getTime() - created.getTime()) / msPerYear, 0);
+        const decimal   = Math.max((now.getTime() - created.getTime()) / msPerYear, 0);
         return { text: `${decimal.toFixed(1)}y`, years: Math.floor(decimal) };
     } catch {
         return { text: "Unknown", years: 0 };
