@@ -43,9 +43,9 @@ function formatThousands(n) {
     return n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ");
 }
 
-// Formátuje minuty na zaokrouhlené celé hodiny s mezerou jako oddělovačem tisíců (75762 min -> "1 263")
+// Formátuje minuty na zaokrouhlené celé hodiny, bez mezery a bez desetinné čárky (75762 min -> "1263")
 function formatHoursDecimal(totalMinutes) {
-    return formatThousands(Math.round(totalMinutes / 60));
+    return String(Math.round(totalMinutes / 60));
 }
 
 async function steamFetch(url, retries = 3) {
