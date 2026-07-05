@@ -38,6 +38,17 @@ const THRESHOLDS = {
 function log(msg) { console.log(`[${new Date().toISOString()}] ${msg}`); }
 function delay(ms) { return new Promise(r => setTimeout(r, ms)); }
 
+// Formátuje číslo s mezerou jako oddělovačem tisíců (2681 -> "2 681")
+function formatThousands(n) {
+    return n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+}
+
+// Formátuje minuty na hodiny s 1 desetinným místem (75762 min -> "1 262.7")
+function formatHoursDecimal(totalMinutes) {
+    const [intPart, decPart] = (totalMinutes / 60).toFixed(1).split(".");
+    return `${formatThousands(intPart)}.${decPart}`;
+}
+
 async function steamFetch(url, retries = 3) {
     let lastErr;
     for (let i = 1; i <= retries; i++) {
@@ -198,6 +209,8 @@ async function main() {
     const recentMin = recentGames.reduce((s, g) => s + (g.playtime_2weeks || 0), 0);
     const mostPlayed = games.reduce((h, c) =>
         (c.playtime_forever || 0) > (h.playtime_forever || 0) ? c : h, games[0] || {});
+    const mostPlayedHours = Math.round((mostPlayed.playtime_forever || 0) / 60);
+    const mostPlayedHoursDecimal = formatHoursDecimal(mostPlayed.playtime_forever || 0);
 
     log(`${player.personaname} | Level ${steamLevel} | ${ownedCount} games | ${profileAge.text}`);
 
@@ -214,9 +227,11 @@ async function main() {
         { type: 1, name: "steam_level",  value: String(steamLevel) },
         { type: 1, name: "most_played",  value: mostPlayed.name || "No Games" },
         { type: 1, name: "most_played_sub", value: mostPlayed.name
-            ? `${mostPlayed.name}  •  ${Math.round((mostPlayed.playtime_forever||0)/60)}h`
+            ? `${mostPlayed.name}  •  ${formatThousands(mostPlayedHours)}h`
             : "No Games" },
-        { type: 1, name: "most_played_time", value: mostPlayed.name ? `Time spent in ${mostPlayed.name}: ${Math.round((mostPlayed.playtime_forever||0)/60)}h` : "" },
+        { type: 1, name: "most_played_time", value: mostPlayed.name
+            ? `${mostPlayed.name} (${mostPlayedHoursDecimal}h)`
+            : "" },
         { type: 3, name: "pfp",          value: { url: player.avatarfull } },
         { type: 2, name: "playtime",     value: totalMin  * 60000 },
         { type: 2, name: "playtime_2w",  value: recentMin * 60000 },
