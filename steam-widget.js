@@ -214,6 +214,10 @@ async function main() {
         { type: 1, name: "display_name", value: player.personaname },
         { type: 1, name: "steam_level",  value: String(steamLevel) },
         { type: 1, name: "most_played",  value: mostPlayed.name || "No Games" },
+        { type: 1, name: "most_played_sub", value: mostPlayed.name
+            ? `${mostPlayed.name}  •  ${Math.round((mostPlayed.playtime_forever||0)/60)}h`
+            : "No Games" },
+        { type: 1, name: "most_played_time", value: mostPlayed.name ? `Time spent in ${mostPlayed.name}: ${Math.round((mostPlayed.playtime_forever||0)/60)}h` : "" },
         { type: 3, name: "pfp",          value: { url: player.avatarfull } },
         { type: 2, name: "playtime",     value: totalMin  * 60000 },
         { type: 2, name: "playtime_2w",  value: recentMin * 60000 },
