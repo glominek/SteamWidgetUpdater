@@ -124,11 +124,11 @@ async function getDynamicIconUrl(category, value, existingAssets) {
         return url;
     }
 
-    // Level – lokální soubory z repozitáře (icons/level/0.png, 10.png atd.)
-    const filePath = path.join(ICONS_DIR, category, `${threshold}.png`);
+    // Level – lokální soubory z repozitáře přímo v /icons (icons/0.png, icons/10.png atd.)
+    const filePath = path.join(ICONS_DIR, `${threshold}.png`);
     try { await access(filePath); }
     catch {
-        log(`  ⚠ ikona nenalezena: icons/${category}/${threshold}.png`);
+        log(`  ⚠ ikona nenalezena: icons/${threshold}.png`);
         return null;
     }
 
@@ -142,7 +142,7 @@ async function getDynamicIconUrl(category, value, existingAssets) {
     if (!result || !result.id) return null;
 
     const url = `https://cdn.discordapp.com/app-assets/${APPLICATION_ID}/${result.id}.png`;
-    log(`  ✓ level: icons/${category}/${threshold}.png → Discord CDN`);
+    log(`  ✓ level: icons/${threshold}.png → Discord CDN`);
     return url;
 }
 
