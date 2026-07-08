@@ -1,16 +1,19 @@
 // Steam → Discord Widget Updater
 // GitHub Actions – CommonJS
 
-const { readFile, access } = require("fs/promises");
-const path = require("path");
-
 const { STEAM_API_KEY, STEAM_ID, BOT_TOKEN, APPLICATION_ID, DISCORD_USER_ID } = process.env;
 
 for (const s of ["STEAM_API_KEY","STEAM_ID","BOT_TOKEN","APPLICATION_ID","DISCORD_USER_ID"]) {
     if (!process.env[s]) throw new Error(`Missing secret: ${s}`);
 }
 
-const ICONS_DIR = path.resolve(__dirname, "icons");
+// Veřejné repo, kam nahraješ JEN obsah složky pictures/ (samotné WebP soubory, žádné secrety) –
+// hlavní repo zůstává private, ale raw.githubusercontent.com bez tokenu funguje jen
+// u veřejných repozitářů, proto level ikonky jedou z tohohle samostatného public repa.
+const ICONS_REPO   = "glominek/level-icons";
+const ICONS_BRANCH = "main";
+const ICONS_FOLDER = "pictures";
+const ICONS_EXT    = "webp"; // lossless WebP funguje, menší soubory než PNG při stejné kvalitě
 
 // Prahy pro výběr ikonky – vždy nejvyšší který nepřesáhne hodnotu
 const THRESHOLDS = {
@@ -73,39 +76,17 @@ function pickThreshold(value, thresholds) {
 }
 
 // ---------------------------------------------------------------------------
-// Discord App Assets
+// Discord API auth
 // ---------------------------------------------------------------------------
 
 const DISCORD = "https://discord.com/api/v10";
 const AUTH    = { Authorization: `Bot ${BOT_TOKEN}` };
 
-async function listAssets() {
-    const res = await fetch(`${DISCORD}/applications/${APPLICATION_ID}/assets`, { headers: AUTH });
-    if (!res.ok) { log(`listAssets failed (${res.status})`); return []; }
-    return res.json();
-}
-
-async function deleteAsset(id) {
-    await fetch(`${DISCORD}/applications/${APPLICATION_ID}/assets/${id}`,
-        { method: "DELETE", headers: AUTH });
-}
-
-async function uploadAsset(name, buffer) {
-    const res = await fetch(`${DISCORD}/applications/${APPLICATION_ID}/assets`, {
-        method: "POST",
-        headers: { ...AUTH, "Content-Type": "application/json" },
-        body: JSON.stringify({ name, type: 1,
-            image: `data:image/png;base64,${buffer.toString("base64")}` }),
-    });
-    if (!res.ok) { log(`uploadAsset ${name} failed (${res.status}): ${await res.text()}`); return null; }
-    return res.json();
-}
-
 // ---------------------------------------------------------------------------
 // Dynamické ikonky
 // ---------------------------------------------------------------------------
 
-async function getDynamicIconUrl(category, value, existingAssets) {
+async function getDynamicIconUrl(category, value) {
     if (!value || value <= 0) return null;
 
     const threshold = pickThreshold(value, THRESHOLDS[category]);
@@ -124,25 +105,12 @@ async function getDynamicIconUrl(category, value, existingAssets) {
         return url;
     }
 
-    // Level – lokální soubory z repozitáře přímo v /icons (icons/0.png, icons/10.png atd.)
-    const filePath = path.join(ICONS_DIR, `${threshold}.png`);
-    try { await access(filePath); }
-    catch {
-        log(`  ⚠ ikona nenalezena: icons/${threshold}.png`);
-        return null;
-    }
-
-    const assetName = `dyn_${category}`;
-    const buffer    = await readFile(filePath);
-
-    const old = existingAssets.find(a => a.name === assetName);
-    if (old) await deleteAsset(old.id);
-
-    const result = await uploadAsset(assetName, buffer);
-    if (!result || !result.id) return null;
-
-    const url = `https://cdn.discordapp.com/app-assets/${APPLICATION_ID}/${result.id}.png`;
-    log(`  ✓ level: icons/${threshold}.png → Discord CDN`);
+    // Level – WebP v samostatném veřejném repu (pictures/0.webp, pictures/10.webp atd.),
+    // servírované přímo přes raw.githubusercontent.com. Žádný upload na Discord potřeba –
+    // stejný princip jako u since/game, jen jiný zdrojový CDN. Soubory už nejsou v tomhle
+    // (private) repu, takže se tu jejich existence nekontroluje – 404 se pozná až z Discordu.
+    const url = `https://raw.githubusercontent.com/${ICONS_REPO}/refs/heads/${ICONS_BRANCH}/${ICONS_FOLDER}/${threshold}.${ICONS_EXT}`;
+    log(`  ✓ level: ${ICONS_FOLDER}/${threshold}.${ICONS_EXT} → GitHub raw (${ICONS_REPO}@${ICONS_BRANCH})`);
     return url;
 }
 
@@ -213,12 +181,11 @@ async function main() {
 
     log(`${player.personaname} | Level ${steamLevel} | ${ownedCount} games | ${profileAge.text}`);
 
-    log("Uploading dynamic icons...");
-    const existingAssets = await listAssets();
+    log("Fetching dynamic icons...");
     const [iconLevel, iconSince, iconGame] = await Promise.all([
-        getDynamicIconUrl("level", steamLevel,       existingAssets),
-        getDynamicIconUrl("since", profileAge.years, existingAssets),
-        getDynamicIconUrl("game",  ownedCount,       existingAssets),
+        getDynamicIconUrl("level", steamLevel),
+        getDynamicIconUrl("since", profileAge.years),
+        getDynamicIconUrl("game",  ownedCount),
     ]);
 
     const dynamic = [
