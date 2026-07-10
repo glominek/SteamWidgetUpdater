@@ -130,7 +130,10 @@ async function getProfileAge() {
         const now = new Date();
         const msPerYear = 1000 * 60 * 60 * 24 * 365.25;
         const decimal   = Math.max((now.getTime() - created.getTime()) / msPerYear, 0);
-        return { text: `${decimal.toFixed(1)}y`, years: Math.floor(decimal) };
+        // Math.floor místo toFixed() zaokrouhlení, aby text (3.9y) odpovídal ikonce
+        // (Math.floor(decimal) = 3) – roky se "nezaokrouhlují nahoru", dokud nejsou celé.
+        const decimalFloored = Math.floor(decimal * 10) / 10;
+        return { text: `${decimalFloored.toFixed(1)}y`, years: Math.floor(decimal) };
     } catch {
         return { text: "Unknown", years: 0 };
     }
