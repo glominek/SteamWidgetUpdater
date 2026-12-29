@@ -118,25 +118,33 @@ async function getDynamicIconUrl(category, value) {
 // Steam data
 // ---------------------------------------------------------------------------
 
-async function getProfileAge() {
-    try {
-        const res = await fetch(`https://steamcommunity.com/profiles/${STEAM_ID}/?xml=1`);
-        if (!res.ok) return { text: "Unknown", years: 0 };
-        const xml   = await res.text();
-        const match = xml.match(/<memberSince>(.*?)<\/memberSince>/);
-        if (!match) return { text: "Unknown", years: 0 };
-        const created = new Date(match[1]);
-        if (isNaN(created.getTime())) return { text: "Unknown", years: 0 };
-        const now = new Date();
-        const msPerYear = 1000 * 60 * 60 * 24 * 365.25;
-        const decimal   = Math.max((now.getTime() - created.getTime()) / msPerYear, 0);
-        // Math.floor místo toFixed() zaokrouhlení, aby text (3.9y) odpovídal ikonce
-        // (Math.floor(decimal) = 3) – roky se "nezaokrouhlují nahoru", dokud nejsou celé.
-        const decimalFloored = Math.floor(decimal * 10) / 10;
-        return { text: `${decimalFloored.toFixed(1)}y`, years: Math.floor(decimal) };
-    } catch {
+// Datum založení účtu: primárně "timecreated" z oficiálního API (GetPlayerSummaries),
+// veřejný XML profil jen jako záloha.
+async function getProfileAge(timecreated) {
+    let created = timecreated ? new Date(timecreated * 1000) : null;
+
+    if (!created) {
+        try {
+            const res = await fetch(`https://steamcommunity.com/profiles/${STEAM_ID}/?xml=1`);
+            const xml = await res.text();
+            const match = xml.match(/<memberSince>(.*?)<\/memberSince>/);
+            if (match) created = new Date(match[1]);
+            else log(`  ! memberSince v XML chybí (HTTP ${res.status})`);
+        } catch (err) {
+            log(`  ! XML profil se nepodařilo načíst: ${err.message}`);
+        }
+    }
+
+    if (!created || isNaN(created.getTime())) {
+        log("  ! Datum založení není dostupné – je profil veřejný?");
         return { text: "Unknown", years: 0 };
     }
+
+    const msPerYear = 1000 * 60 * 60 * 24 * 365.25;
+    const decimal   = Math.max((Date.now() - created.getTime()) / msPerYear, 0);
+    // Zaokrouhlení dolů, aby text (3.9y) odpovídal ikonce (3 roky)
+    const decimalFloored = Math.floor(decimal * 10) / 10;
+    return { text: `${decimalFloored.toFixed(1)}y`, years: Math.floor(decimal) };
 }
 
 async function updateWidget(payload) {
@@ -159,16 +167,16 @@ async function updateWidget(payload) {
 async function main() {
     log("Fetching Steam data...");
 
-    const [summary, owned, recent, level, badges, profileAge] = await Promise.all([
+    const [summary, owned, recent, level, badges] = await Promise.all([
         steamFetch(`https://api.steampowered.com/ISteamUser/GetPlayerSummaries/v2/?key=${STEAM_API_KEY}&steamids=${STEAM_ID}`),
         steamFetch(`https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/?key=${STEAM_API_KEY}&steamid=${STEAM_ID}&include_appinfo=1&include_played_free_games=1`),
         steamFetch(`https://api.steampowered.com/IPlayerService/GetRecentlyPlayedGames/v1/?key=${STEAM_API_KEY}&steamid=${STEAM_ID}`),
         steamFetch(`https://api.steampowered.com/IPlayerService/GetSteamLevel/v1/?key=${STEAM_API_KEY}&steamid=${STEAM_ID}`),
         steamFetch(`https://api.steampowered.com/IPlayerService/GetBadges/v1/?key=${STEAM_API_KEY}&steamid=${STEAM_ID}`),
-        getProfileAge(),
     ]);
 
     const player      = summary.response.players[0];
+    const profileAge  = await getProfileAge(player.timecreated);
     const games       = owned.response.games        || [];
     const recentGames = recent.response.games       || [];
     const steamLevel  = level.response.player_level || 0;
